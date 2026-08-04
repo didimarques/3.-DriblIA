@@ -1,0 +1,250 @@
+const canvas = document.getElementById('fieldCanvas');
+const statusText = document.getElementById('statusText');
+const clockText = document.getElementById('clockText');
+const resetBtn = document.getElementById('resetBtn');
+
+const FIELD_W = 105;
+const FIELD_H = 68;
+const PLAYER_RADIUS = 3.2;
+
+let players = [];
+let selectedId = null;
+let dragId = null;
+
+function initialPlayers() {
+  return [
+    { id: 1, team: 'A', x: 10, y: 34, label: '1', color: '#facc15' },
+    { id: 2, team: 'A', x: 20, y: 10, label: '2', color: '#facc15' },
+    { id: 3, team: 'A', x: 20, y: 26, label: '3', color: '#facc15' },
+    { id: 4, team: 'A', x: 20, y: 42, label: '4', color: '#facc15' },
+    { id: 5, team: 'A', x: 20, y: 58, label: '5', color: '#facc15' },
+    { id: 6, team: 'A', x: 35, y: 18, label: '6', color: '#facc15' },
+    { id: 7, team: 'A', x: 35, y: 34, label: '7', color: '#facc15' },
+    { id: 8, team: 'A', x: 35, y: 50, label: '8', color: '#facc15' },
+    { id: 9, team: 'A', x: 48, y: 12, label: '9', color: '#facc15' },
+    { id: 10, team: 'A', x: 48, y: 34, label: '10', color: '#facc15' },
+    { id: 11, team: 'A', x: 48, y: 56, label: '11', color: '#facc15' },
+    { id: 12, team: 'B', x: 95, y: 34, label: '1', color: '#38bdf8' },
+    { id: 13, team: 'B', x: 85, y: 58, label: '2', color: '#38bdf8' },
+    { id: 14, team: 'B', x: 85, y: 42, label: '3', color: '#38bdf8' },
+    { id: 15, team: 'B', x: 85, y: 26, label: '4', color: '#38bdf8' },
+    { id: 16, team: 'B', x: 85, y: 10, label: '5', color: '#38bdf8' },
+    { id: 17, team: 'B', x: 70, y: 50, label: '6', color: '#38bdf8' },
+    { id: 18, team: 'B', x: 70, y: 34, label: '7', color: '#38bdf8' },
+    { id: 19, team: 'B', x: 70, y: 18, label: '8', color: '#38bdf8' },
+    { id: 20, team: 'B', x: 57, y: 56, label: '9', color: '#38bdf8' },
+    { id: 21, team: 'B', x: 57, y: 34, label: '10', color: '#38bdf8' },
+    { id: 22, team: 'B', x: 57, y: 12, label: '11', color: '#38bdf8' },
+  ];
+}
+
+function updateStatus(text) {
+  statusText.textContent = text;
+}
+
+function drawField() {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#14532d';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const scaleX = width / FIELD_W;
+  const scaleY = height / FIELD_H;
+  const meterScale = Math.min(scaleX, scaleY);
+
+  const toCanvas = (x, y) => ({ x: x * scaleX, y: y * scaleY });
+  const drawRect = (x, y, widthM, heightM) => {
+    const topLeft = toCanvas(x, y);
+    const bottomRight = toCanvas(x + widthM, y + heightM);
+    ctx.strokeRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+  };
+  const drawBox = (x, y, depthM, widthM) => {
+    const topLeft = toCanvas(x, y);
+    const bottomRight = toCanvas(x + depthM, y + widthM);
+    ctx.strokeRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
+  };
+
+  // Contorno do campo
+  drawRect(0, 0, FIELD_W, FIELD_H);
+
+  // Linha central
+  ctx.beginPath();
+  ctx.moveTo(width / 2, 0);
+  ctx.lineTo(width / 2, height);
+  ctx.stroke();
+
+  // Círculo central
+  const center = toCanvas(FIELD_W / 2, FIELD_H / 2);
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, 9.15 * meterScale, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Ponto central
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Áreas
+  const penaltyAreaDepth = 16.5;
+  const penaltyAreaWidth = 40.32;
+  const goalAreaDepth = 5.5;
+  const goalAreaWidth = 18.32;
+  const midY = FIELD_H / 2;
+
+  drawBox(0, midY - penaltyAreaWidth / 2, penaltyAreaDepth, penaltyAreaWidth);
+  drawBox(FIELD_W - penaltyAreaDepth, midY - penaltyAreaWidth / 2, penaltyAreaDepth, penaltyAreaWidth);
+  drawBox(0, midY - goalAreaWidth / 2, goalAreaDepth, goalAreaWidth);
+  drawBox(FIELD_W - goalAreaDepth, midY - goalAreaWidth / 2, goalAreaDepth, goalAreaWidth);
+
+  // Pontos de pênalti
+  const leftPenaltySpot = toCanvas(11, midY);
+  const rightPenaltySpot = toCanvas(FIELD_W - 11, midY);
+  ctx.beginPath();
+  ctx.arc(leftPenaltySpot.x, leftPenaltySpot.y, 2.4, 0, Math.PI * 2);
+  ctx.arc(rightPenaltySpot.x, rightPenaltySpot.y, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arcos de pênalti
+  ctx.beginPath();
+  ctx.arc(leftPenaltySpot.x, leftPenaltySpot.y, 9.15 * meterScale, -Math.PI / 2, Math.PI / 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(rightPenaltySpot.x, rightPenaltySpot.y, 9.15 * meterScale, Math.PI / 2, 3 * Math.PI / 2);
+  ctx.stroke();
+
+  // Travessões do gol
+  const goalPostOffsetY = 7.32 / 2;
+  const leftGoalTop = toCanvas(0, midY - goalPostOffsetY);
+  const leftGoalBottom = toCanvas(0, midY + goalPostOffsetY);
+  const rightGoalTop = toCanvas(FIELD_W, midY - goalPostOffsetY);
+  const rightGoalBottom = toCanvas(FIELD_W, midY + goalPostOffsetY);
+  ctx.beginPath();
+  ctx.moveTo(leftGoalTop.x, leftGoalTop.y);
+  ctx.lineTo(leftGoalTop.x - 6, leftGoalTop.y);
+  ctx.moveTo(leftGoalBottom.x, leftGoalBottom.y);
+  ctx.lineTo(leftGoalBottom.x - 6, leftGoalBottom.y);
+  ctx.moveTo(rightGoalTop.x, rightGoalTop.y);
+  ctx.lineTo(rightGoalTop.x + 6, rightGoalTop.y);
+  ctx.moveTo(rightGoalBottom.x, rightGoalBottom.y);
+  ctx.lineTo(rightGoalBottom.x + 6, rightGoalBottom.y);
+  ctx.stroke();
+
+  players.forEach((player) => {
+    const px = player.x * scaleX;
+    const py = player.y * scaleY;
+    ctx.beginPath();
+    ctx.arc(px, py, 10, 0, Math.PI * 2);
+    ctx.fillStyle = player.color;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py, 10, 0, Math.PI * 2);
+    ctx.strokeStyle = selectedId === player.id ? '#fef08a' : '#111827';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#111827';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(player.label, px, py + 4);
+  });
+}
+
+function toFieldCoords(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = FIELD_W / rect.width;
+  const scaleY = FIELD_H / rect.height;
+  const x = (clientX - rect.left) * scaleX;
+  const y = (clientY - rect.top) * scaleY;
+  return { x, y };
+}
+
+async function loadMatch() {
+  try {
+    const response = await fetch('/api/match');
+    const data = await response.json();
+    players = data.players || initialPlayers();
+    updateStatus(`Partida carregada · ${players.length} jogadores`);
+    clockText.textContent = `Última atualização: ${new Date(data.updatedAt).toLocaleTimeString('pt-BR')}`;
+    drawField();
+  } catch (error) {
+    console.error(error);
+    players = initialPlayers();
+    updateStatus('Falha ao carregar a partida, usando estado local.');
+    drawField();
+  }
+}
+
+async function sendPlayerPosition(player) {
+  try {
+    await fetch('/api/match/player-position', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: player.id, x: player.x, y: player.y }),
+    });
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  const coords = toFieldCoords(event.clientX, event.clientY);
+  const hit = players.find((player) => {
+    const dx = player.x - coords.x;
+    const dy = player.y - coords.y;
+    return Math.hypot(dx, dy) <= PLAYER_RADIUS;
+  });
+
+  if (hit) {
+    dragId = hit.id;
+    selectedId = hit.id;
+    drawField();
+  } else {
+    dragId = null;
+    selectedId = null;
+    drawField();
+  }
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  if (!dragId) return;
+  const coords = toFieldCoords(event.clientX, event.clientY);
+  players = players.map((player) => {
+    if (player.id !== dragId) return player;
+    return { ...player, x: Math.max(0, Math.min(FIELD_W, coords.x)), y: Math.max(0, Math.min(FIELD_H, coords.y)) };
+  });
+  drawField();
+  const movedPlayer = players.find((player) => player.id === dragId);
+  if (movedPlayer) sendPlayerPosition(movedPlayer);
+});
+
+canvas.addEventListener('pointerup', () => {
+  dragId = null;
+});
+canvas.addEventListener('pointerleave', () => {
+  dragId = null;
+});
+
+resetBtn.addEventListener('click', async () => {
+  players = initialPlayers();
+  drawField();
+  updateStatus('Posições resetadas.');
+  await fetch('/api/match/player-position', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reset: true }),
+  });
+});
+
+window.addEventListener('load', loadMatch);

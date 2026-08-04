@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DriblIA - Campo Web</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.154.0';
+      import { OrbitControls } from 'https://esm.sh/three@0.154.0/examples/jsm/controls/OrbitControls.js';
+      window.THREE = THREE;
+      window.OrbitControlsModule = OrbitControls;
+    </script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Frontend web</p>
+            <h1>Campo tático interativo</h1>
+            <div id="teamNames" class="team-names" style="display:none; margin-top:6px;">
+              <strong id="teamAName"></strong>
+              <span style="margin:0 8px; color:#cbd5e1;">vs</span>
+              <strong id="teamBName"></strong>
+            </div>
+          </div>
+          <div class="button-group">
+            <button id="toggleViewBtn" type="button">Visão 2D</button>
+            <button id="resetBtn" type="button">Resetar posições</button>
+          </div>
+        </div>
+
+        <!-- Modal to collect team names before showing the field -->
+        <div id="teamModal" class="modal">
+          <form id="teamForm" class="team-form">
+            <h2>Configurar nomes dos times</h2>
+            <label class="tf-label">Time Mandante (A)
+              <input id="teamAInput" type="text" placeholder="Brasil" />
+            </label>
+            <label class="tf-label">Time Visitante (B)
+              <input id="teamBInput" type="text" placeholder="Argentina" />
+            </label>
+            <div class="form-actions">
+              <button id="startBtn" type="submit">Iniciar visualização</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="fieldWrapper" class="field-wrapper view-mode-3d">
+          <canvas id="fieldCanvas" width="1100" height="700"></canvas>
+          <canvas id="field2dCanvas" width="1100" height="700" class="field-2d-canvas"></canvas>
+        </div>
+
+        <div class="status-bar">
+          <span id="statusText">Carregando partida…</span>
+          <span id="clockText">Última atualização: --</span>
+        </div>
+      </section>
+    </main>
+
+    <script src="./src/main.js"></script>
+  </body>
+</html>

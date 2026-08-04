@@ -18,10 +18,15 @@ class FieldController:
         self._setup_key_bindings()
 
     def _setup_mouse_dragging(self):
-        """Desativa rotação de câmera e adiciona ouvintes de evento para arrastar pinos."""
-        # Fixar estilo do interator no VTK para câmera 100% estática
-        self.view.plotter.iren.interactor.SetInteractorStyle(vtk.vtkInteractorStyleUser())
+        """Desativa a rotação/pan/zoom da câmera do VTK e atribui controle total ao movimento dos pinos."""
         iren = self.view.plotter.iren
+
+        def apply_user_style(*args):
+            if iren and iren.interactor:
+                iren.interactor.SetInteractorStyle(vtk.vtkInteractorStyleUser())
+
+        apply_user_style()
+        iren.add_observer("InitializeEvent", apply_user_style)
 
         def on_left_press(obj, event):
             screen_x, screen_y = iren.get_event_position()

@@ -20,6 +20,24 @@ class Field3DView:
             (FIELD_LENGTH / 2, FIELD_WIDTH / 2, 0.0),
             (0.0, 0.0, 1.0)
         ]
+        self.lock_camera_position()
+
+    def lock_camera_position(self):
+        """Trava rigidamente os parâmetros da câmera (posição, ponto focal e vetor UP) contra qualquer movimentação do VTK."""
+        cam = self.plotter.camera
+        is_locked = False
+
+        def enforce_camera_lock(obj, event):
+            nonlocal is_locked
+            if is_locked:
+                return
+            is_locked = True
+            cam.SetPosition(FIELD_LENGTH / 2, -55.0, 55.0)
+            cam.SetFocalPoint(FIELD_LENGTH / 2, FIELD_WIDTH / 2, 0.0)
+            cam.SetViewUp(0.0, 0.0, 1.0)
+            is_locked = False
+
+        cam.AddObserver("ModifiedEvent", enforce_camera_lock)
 
     def build_field_geometry(self):
         """Desenha a estrutura física do campo 3D (gramado, linhas e traves)."""
