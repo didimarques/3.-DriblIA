@@ -15,6 +15,8 @@ const PLAYER_RADIUS = 3.2;
 let players = [];
 let selectedId = null;
 let viewMode = '3d';
+let playerVisuals = {};
+let renderingLoopStarted = false;
 
 function initialPlayers() {
   return [
@@ -206,8 +208,9 @@ function draw2DOverlay() {
   const toY = (y) => mapping.offsetY + y * mapping.fieldScale;
 
   players.forEach((player) => {
-    const x = toX(player.x);
-    const y = toY(player.y);
+    const vis = playerVisuals[player.id] || { x: player.x, y: player.y };
+    const x = toX(vis.x);
+    const y = toY(vis.y);
     const color = formatPlayerColor(player.color);
     ctx2D.beginPath();
     ctx2D.fillStyle = color;
@@ -223,6 +226,46 @@ function draw2DOverlay() {
     ctx2D.textAlign = 'center';
     ctx2D.fillText(player.label, x, y + 5);
   });
+}
+
+function startRenderLoop() {
+  if (renderingLoopStarted) return;
+  renderingLoopStarted = true;
+
+  function loop() {
+    // 3D render
+    if (threeInitialized && renderer && scene && camera) {
+      if (controls) controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Smoothly interpolate visual positions toward target players
+    let need2DRedraw = false;
+    for (const p of players) {
+      const targetX = p.x;
+      const targetY = p.y;
+      const vis = playerVisuals[p.id] || { x: targetX, y: targetY };
+      const dx = targetX - vis.x;
+      const dy = targetY - vis.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.01) {
+        // lerp factor controls slide smoothness
+        const t = 0.28;
+        vis.x += dx * t;
+        vis.y += dy * t;
+        playerVisuals[p.id] = vis;
+        need2DRedraw = true;
+      }
+    }
+
+    if (viewMode === '2d' || need2DRedraw) {
+      draw2DOverlay();
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
 }
 
 function init3D(width, height) {
@@ -336,13 +379,8 @@ function init3D(width, height) {
   centerSpot.position.set(0, 0.03, 0);
   scene.add(centerSpot);
 
-  // Start render loop
-  function animate() {
-    if (controls) controls.update();
-    if (renderer && scene && camera) renderer.render(scene, camera);
-    requestAnimationFrame(animate);
-  }
-  animate();
+  // Start unified render loop
+  startRenderLoop();
 
   // create initial player meshes for current players
   syncPlayerMeshes();
@@ -364,6 +402,8 @@ function syncPlayerMeshes() {
     m.position.set(p.x - FIELD_W / 2, 1.2, p.y - FIELD_H / 2);
     scene.add(m);
     playerMeshes.push({ id: p.id, mesh: m });
+    // ensure visual positions exist for smooth 2D drawing
+    if (!playerVisuals[p.id]) playerVisuals[p.id] = { x: p.x, y: p.y };
   });
 }
 
@@ -390,6 +430,10 @@ async function loadMatch() {
     const response = await fetch('/api/match');
     const data = await response.json();
     players = data.players || initialPlayers();
+    // initialize visual positions for smooth animation
+    players.forEach((p) => {
+      playerVisuals[p.id] = { x: p.x, y: p.y };
+    });
     updateStatus(`Partida carregada · ${players.length} jogadores`);
     if (!teamModal || teamModal.style.display === 'none') {
       // only draw/sync if modal is hidden (user already provided names)
@@ -512,8 +556,12 @@ if (teamForm) {
 
 function boot() {
   players = initialPlayers();
+  players.forEach((p) => {
+    playerVisuals[p.id] = { x: p.x, y: p.y };
+  });
   updateStatus('Aguardando nomes dos times...');
   loadMatch();
+  startRenderLoop();
 }
 
 if (document.readyState === 'loading') {
